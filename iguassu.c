@@ -1,3 +1,4 @@
+#include <string.h>
 #include <X11/Xlib.h>
 #include <X11/Xft/Xft.h>
 #include <X11/Xutil.h>
@@ -42,6 +43,8 @@ typedef struct Client {
 } Client;
 
 typedef struct Container {
+	Window frame;
+	Drw *title_drw;
 	Client *clients;
 	short int allow_config_req;
 	short int hidden;
@@ -61,6 +64,8 @@ typedef struct Iguassu {
 	Drw *menu_drw;
 	Clr *menu_color;
 	Clr *menu_color_f;
+	Clr *title_color;
+	Clr *title_color_f;
 	Fnt *menu_font;
 	Window menu_win;
 	Window swipe_win;
@@ -131,10 +136,76 @@ Client *find_window(Iguassu *i, Window win)
 Container *find_container(Iguassu *i, Window win)
 {
 	Client *cli;
-	for (Container *c = i->containers; c != NULL; c = c->next)
-		if ((cli = find_window_in_container(c, win)) != NULL)
-			return c;
+	for (Container *c = i->containers; c != NULL; c = c->next) {
+		if (c->frame == win) return c;
+		if ((cli = find_window_in_container(c, win)) != NULL) return c;
+	}
 	return NULL;
+}
+void draw_titlebar(Iguassu *i, Container *c, int focused)
+{
+	Window _d;
+	int x, y;
+	unsigned int w, h, _u;
+	if (!c || c->frame == None) return;
+	XGetGeometry(i->dpy, c->frame, &_d, &x, &y, &w, &h, &_u, &_u);
+	int tw = (int)w - GAP_WIDTH * 2 + INNER_BORDER_WIDTH + 1;
+	int th = TITLE_HEIGHT + GAP_WIDTH;
+	if (tw <= TITLE_HEIGHT) return;
+
+	if (c->title_drw) drw_free(c->title_drw);
+	c->title_drw = drw_create(i->dpy, i->screen, c->frame, tw, th);
+	if (!c->title_drw) return;
+	drw_setfontset(c->title_drw, i->menu_font);
+	drw_setscheme(c->title_drw, focused ? i->title_color_f : i->title_color);
+	drw_rect(c->title_drw, 0, 0, tw, th, 1, 1);
+
+	char *raw = (c->clients && c->clients->name) ? c->clients->name : "window";
+	char t[256];
+	if (strstr(raw, "Firefox") || strstr(raw, "firefox")) {
+		strcpy(t, "Firefox");
+	} else {
+		int k = 0;
+		for (; raw[k] && k < 255; k++) {
+			unsigned char ch = (unsigned char)raw[k];
+			t[k] = (ch >= 32 && ch <= 126) ? raw[k] : 32;
+		}
+		t[k] = 0;
+	}
+
+	drw_text(c->title_drw, 0, 0, tw - TITLE_HEIGHT, th, 6, t, 0);
+	drw_text(c->title_drw, tw - TITLE_HEIGHT, 0, TITLE_HEIGHT, th, 5, "x", 0);
+	drw_map(c->title_drw, c->frame, GAP_WIDTH, GAP_WIDTH, tw, th);
+}
+void layout_frame(Iguassu *i, Container *c, int x, int y, unsigned int w, unsigned int h)
+{
+	if (!c || c->frame == None) return;
+	if (w < MIN_WINDOW_SIZE) w = MIN_WINDOW_SIZE;
+	if (h < MIN_WINDOW_SIZE) h = MIN_WINDOW_SIZE;
+	XMoveResizeWindow(i->dpy, c->frame, x, y, w, h);
+	int cy = GAP_WIDTH + TITLE_HEIGHT;
+	int cw = (int)w - (GAP_WIDTH + INNER_BORDER_WIDTH) * 2;
+	int ch = (int)h - cy - GAP_WIDTH - INNER_BORDER_WIDTH * 2;
+	if (cw < 10) cw = 10; if (ch < 10) ch = 10;
+	for (Client *cli = c->clients; cli; cli = cli->next) {
+		if (cli->id != None) {
+			XMoveResizeWindow(i->dpy, cli->id, GAP_WIDTH, cy, cw, ch);
+			XConfigureEvent ce = {
+				.type = ConfigureNotify,
+				.display = i->dpy,
+				.event = cli->id,
+				.window = cli->id,
+				.x = x + GAP_WIDTH + INNER_BORDER_WIDTH,
+				.y = y + cy + INNER_BORDER_WIDTH,
+				.width = cw,
+				.height = ch,
+				.border_width = INNER_BORDER_WIDTH,
+				.above = None,
+				.override_redirect = False
+			};
+			XSendEvent(i->dpy, cli->id, False, StructureNotifyMask, (XEvent *)&ce);
+		}
+	}
 }
 
 Container *get_current(Iguassu *i)
@@ -149,7 +220,7 @@ int n_hidden(Iguassu *i)
 {
 	int n = 0;
 	for (Container *c = i->containers; c != NULL; c = c->next)
-		if (c->hidden)
+		if (c->hidden && c->clients->id != None)
 			n++;
 	return n;
 }
@@ -173,42 +244,30 @@ int n_cli(Iguassu *i)
 
 void restore_focus(Iguassu *i)
 {
-	Client *c;
-	int first = 1;
-	for (Container *con = i->containers; con != NULL; con = con->next) {
+	Client *c; int first = 1;
+	for (Container *con = i->containers; con; con = con->next) {
 		c = con->clients;
-
+		if (!c || c->id == None || con->frame == None) continue;
 		if (!con->hidden) {
-			XGrabButton(i->dpy,
-				AnyButton,
-				AnyModifier,
-				c->id,
-				False,
-				ButtonPressMask,
-				GrabModeAsync,
-				GrabModeSync,
-				None,
-				None);
-
-			for (c = c->next; c != NULL; c = c->next)
-				XUnmapWindow(i->dpy, c->id);
+			XGrabButton(i->dpy, AnyButton, AnyModifier, c->id, False, ButtonPressMask, GrabModeAsync, GrabModeSync, None, None);
+			for (c = c->next; c; c = c->next) if (c->id != None) XUnmapWindow(i->dpy, c->id);
 			c = con->clients;
-			XMapWindow(i->dpy, c->id);
-
+			XMapWindow(i->dpy, con->frame); XMapWindow(i->dpy, c->id);
 			if (first) {
-				XRaiseWindow(i->dpy, c->id);
-				XSetInputFocus(i->dpy, c->id, RevertToParent, CurrentTime);
+				XRaiseWindow(i->dpy, con->frame);
+				XSetInputFocus(i->dpy, c->id, RevertToPointerRoot, CurrentTime);
 				XUngrabButton(i->dpy, AnyButton, AnyModifier, c->id);
+				XSetWindowBorder(i->dpy, con->frame, BORDER_FOCUS);
 				XSetWindowBorder(i->dpy, c->id, BORDER_FOCUS);
-				first = 0;
+				draw_titlebar(i, con, 1); first = 0;
 			} else {
+				XSetWindowBorder(i->dpy, con->frame, BORDER_NORMAL);
 				XSetWindowBorder(i->dpy, c->id, BORDER_NORMAL);
+				draw_titlebar(i, con, 0);
 			}
-		} else {
-			for (; c != NULL; c = c->next)
-				XUnmapWindow(i->dpy, c->id);
-		}
+		} else XUnmapWindow(i->dpy, con->frame);
 	}
+	if (first) XSetInputFocus(i->dpy, i->root, RevertToPointerRoot, CurrentTime);
 }
 
 void focus_container(Iguassu *i, Container *c)
@@ -290,7 +349,7 @@ void move_container(Iguassu *i, Container *c)
 	unsigned int _dumbu;
 	Window _dumbw;
 
-	XGetGeometry(i->dpy, c->clients->id, &_dumbw, &x, &y, &width, &height, &_dumbu, &_dumbu);
+	XGetGeometry(i->dpy, c->frame, &_dumbw, &x, &y, &width, &height, &_dumbu, &_dumbu);
 	XMoveResizeWindow(i->dpy, i->swipe_win, x, y, width, height);
 	XMapRaised(i->dpy, i->swipe_win);
 
@@ -327,8 +386,7 @@ void move_container(Iguassu *i, Container *c)
 		}
 	}
 
-	for (Client *cli = c->clients; cli != NULL; cli = cli->next)
-		XMoveWindow(i->dpy, cli->id, x, y);
+	XMoveWindow(i->dpy, c->frame, x, y);
 
 	focus_container(i, c);
 
@@ -409,8 +467,7 @@ void reshape_container(Iguassu *i, Container *c)
 	if (h < MIN_WINDOW_SIZE)
 		h = MIN_WINDOW_SIZE;
 
-	for (Client *cli = c->clients; cli != NULL; cli = cli->next)
-		XMoveResizeWindow(i->dpy, cli->id, x, y, w, h);
+	layout_frame(i, c, x, y, w, h); draw_titlebar(i, c, c == get_current(i));
 
 clean:
 	XUnmapWindow(i->dpy, i->swipe_win);
@@ -421,20 +478,15 @@ void fullscreen_container(Iguassu *i, Container *c)
 {
 	XEvent ev;
 	XKeyEvent e;
-	XSetWindowBorderWidth(i->dpy, c->clients->id, 0);
-	XMoveResizeWindow(i->dpy, c->clients->id, 0, 0, i->sw, i->sh);
-
+	XSetWindowBorderWidth(i->dpy, c->frame, 0); XSetWindowBorderWidth(i->dpy, c->clients->id, 0);
+	XMoveResizeWindow(i->dpy, c->frame, 0, 0, i->sw, i->sh); XMoveResizeWindow(i->dpy, c->clients->id, 0, 0, i->sw, i->sh);
 	for (;;) {
-		XSync(i->dpy, False);
-		XNextEvent(i->dpy, &ev);
-
+		XSync(i->dpy, False); XNextEvent(i->dpy, &ev);
 		if (ev.type == KeyPress) {
 			e = ev.xkey;
-
 			if (e.state == MODMASK && i->fkey == e.keycode) {
-				XSetWindowBorderWidth(i->dpy, c->clients->id, BORDER_WIDTH);
-				reshape_container(i, c);
-				return;
+				XSetWindowBorderWidth(i->dpy, c->frame, BORDER_WIDTH); XSetWindowBorderWidth(i->dpy, c->clients->id, INNER_BORDER_WIDTH);
+				reshape_container(i, c); restore_focus(i); return;
 			}
 		} else {
 			handle_event(i, &ev);
@@ -449,11 +501,13 @@ void property_change(Iguassu *i, XEvent *ev)
 	Client *c = find_window(i, e->window);
 	if (c != NULL) {
 		if (c->name != NULL)
-			XFree(c->name);
-		if (XGetWMName(i->dpy, c->id, &prop))
-			c->name = (char*) prop.value;
-		else
-			c->name = NULL;
+			free(c->name);
+		if (XGetWMName(i->dpy, c->id, &prop) && prop.value != NULL) {
+			c->name = strndup((char*) prop.value, prop.nitems);
+			XFree(prop.value);
+		} else c->name = NULL;
+		Container *con = find_container(i, e->window);
+		if (con) draw_titlebar(i, con, con == get_current(i));
 	}
 }
 
@@ -479,26 +533,30 @@ int managed(Iguassu *i, Window win)
 	return (find_window(i, win) != NULL);
 }
 
+void attach_frame(Iguassu *i, Container *c, Window win)
+{
+	Window _d; int x, y; unsigned int w, h, _u;
+	if (!XGetGeometry(i->dpy, win, &_d, &x, &y, &w, &h, &_u, &_u)) return;
+	if (w < MIN_WINDOW_SIZE) w = MIN_WINDOW_SIZE; if (h < MIN_WINDOW_SIZE) h = MIN_WINDOW_SIZE;
+	unsigned int fw = w + (GAP_WIDTH + INNER_BORDER_WIDTH) * 2;
+	unsigned int fh = h + TITLE_HEIGHT + GAP_WIDTH * 3 + INNER_BORDER_WIDTH * 2;
+	c->frame = XCreateSimpleWindow(i->dpy, i->root, x, y, fw, fh, BORDER_WIDTH, BORDER_NORMAL, FRAME_BG_COLOR);
+	XSelectInput(i->dpy, c->frame, ButtonPressMask | ExposureMask | SubstructureRedirectMask | SubstructureNotifyMask);
+	c->title_drw = drw_create(i->dpy, i->screen, c->frame, fw, TITLE_HEIGHT + GAP_WIDTH);
+	drw_setfontset(c->title_drw, i->menu_font);
+	XSetWindowBorderWidth(i->dpy, win, INNER_BORDER_WIDTH); XSetWindowBorder(i->dpy, win, BORDER_NORMAL);
+	XReparentWindow(i->dpy, win, c->frame, GAP_WIDTH, GAP_WIDTH + TITLE_HEIGHT);
+	layout_frame(i, c, x, y, fw, fh);
+}
 void new_container(Iguassu *i, Window win, char *name, pid_t pid, short int allow_config_req, short int hidden)
 {
-	Container *c = malloc(sizeof(Container));
-	assert(c != NULL && "Buy more ram lol");
-	c->clients = malloc(sizeof(Client));
-	assert(c->clients != NULL && "Buy more ram lol");
-
-	c->prev = NULL;
-	c->next = i->containers;
-	if (i->containers != NULL)
-		i->containers->prev = c;
-	i->containers = c;
-
-	c->allow_config_req = allow_config_req;
-	c->hidden = hidden;
-
-	c->clients->id = win;
-	c->clients->name = name;
-	c->clients->pid = pid;
-	c->clients->next = NULL;
+	Container *c = malloc(sizeof(Container)); assert(c != NULL);
+	c->clients = malloc(sizeof(Client)); assert(c->clients != NULL);
+	c->frame = None; c->title_drw = NULL; c->prev = NULL; c->next = i->containers;
+	if (i->containers) i->containers->prev = c;
+	i->containers = c; c->allow_config_req = allow_config_req; c->hidden = hidden;
+	c->clients->id = win; c->clients->name = name; c->clients->pid = pid; c->clients->next = NULL;
+	if (win != None) attach_frame(i, c, win);
 }
 
 pid_t get_parent_pid(pid_t p)
@@ -565,9 +623,10 @@ int try_manage_from_new(Iguassu *i, Window win, pid_t pid, char *name)
 		return 0;
 
 	for (Container *c = i->containers; c != NULL; c = c->next) {
-		if (c->clients->pid == pid && c->clients->id == None) {
+		if (c->clients->id == None && (c->clients->pid == pid || is_desc_process(c->clients->pid, pid))) {
 			c->clients->id = win;
 			c->clients->name = name;
+			attach_frame(i, c, win);
 			reshape_container(i, c);
 			focus_container(i, c);
 			return 1;
@@ -589,13 +648,12 @@ int try_manage_on_container(Iguassu *i, Window win, pid_t pid, char *name)
 			new_client = malloc(sizeof(Client));
 			assert(new_client != NULL && "Buy more ram lol");
 
-			XGetGeometry(i->dpy, c->clients->id, &_dumbw, &x, &y, &width, &height, &_dumbu, &_dumbu);
-			XMoveResizeWindow(i->dpy, win, x, y, width, height);
-			new_client->next = c->clients;
-			new_client->pid = pid;
-			new_client->name = name;
-			new_client->id = win;
-			c->clients = new_client;
+			XGetGeometry(i->dpy, c->frame, &_dumbw, &x, &y, &width, &height, &_dumbu, &_dumbu);
+			XSetWindowBorderWidth(i->dpy, win, INNER_BORDER_WIDTH); XSetWindowBorder(i->dpy, win, BORDER_NORMAL);
+			XUnmapWindow(i->dpy, c->clients->id);
+			XReparentWindow(i->dpy, win, c->frame, GAP_WIDTH, GAP_WIDTH + TITLE_HEIGHT);
+			new_client->next = c->clients; new_client->pid = pid; new_client->name = name; new_client->id = win;
+			c->clients = new_client; layout_frame(i, c, x, y, width, height);
 
 			focus_container(i, c);
 
@@ -618,10 +676,12 @@ void manage(Iguassu *i, Window win)
 	pid_t pid = get_window_pid(i, win);
 	char *name;
 
-	if (XGetWMName(i->dpy, win, &prop))
-		name = (char*) prop.value;
-	else
+	if (XGetWMName(i->dpy, win, &prop) && prop.value != NULL) {
+		name = strndup((char*) prop.value, prop.nitems);
+		XFree(prop.value);
+	} else {
 		name = NULL;
+	}
 
 	XGrabButton(i->dpy,
 		AnyButton,
@@ -644,8 +704,7 @@ void manage(Iguassu *i, Window win)
 
 	if (try_manage_from_new(i, win, pid, name))
 		return;
-	if (try_manage_on_container(i, win, pid, name))
-		return;
+	/* disabled try_manage_on_container for multi-window apps like Firefox */
 	manage_new(i, win, pid, name);
 }
 
@@ -657,7 +716,6 @@ void map_requested(Iguassu *i, XEvent *ev)
 	if (!XGetWindowAttributes(i->dpy, e->window, &wa)
 		|| wa.override_redirect
 		|| managed(i, e->window))
-
 		return;
 	manage(i, e->window);
 }
@@ -665,6 +723,8 @@ void map_requested(Iguassu *i, XEvent *ev)
 void remove_null_container(Iguassu *i, Container *c)
 {
 	assert(c->clients == NULL);
+	if (c->title_drw) drw_free(c->title_drw);
+	if (c->frame != None) XDestroyWindow(i->dpy, c->frame);
 
 	if (c->prev != NULL)
 		c->prev->next = c->next;
@@ -685,7 +745,7 @@ void unmanage(Iguassu *i, Container *c, Window win)
 			else if (c->clients == cli)
 				c->clients = cli->next;
 			if (cli->name != NULL)
-				XFree(cli->name);
+				free(cli->name);
 			free(cli);
 			break;
 		}
@@ -711,6 +771,7 @@ void hide(Iguassu *i, Window win)
 {
 	Container *c = find_container(i, win);
 	if (c != NULL) {
+		XSetInputFocus(i->dpy, i->root, RevertToPointerRoot, CurrentTime);
 		c->hidden = 1;
 		restore_focus(i);
 	}
@@ -749,7 +810,7 @@ int draw_main_menu(Iguassu *i, int x, int y, int cur_x, int cur_y, int w, int h,
 	}
 
 	for (Container *c = i->containers; c != NULL; c = c->next) {
-		if (c->hidden) {
+		if (c->hidden && c->clients->id != None) {
 			if (in_menu && cur_x >= h * j && cur_x < h * (j + 1)) {
 				drw_setscheme(i->menu_drw, i->menu_color_f);
 				r = j;
@@ -800,7 +861,8 @@ int draw_container_menu(Iguassu *i, int x, int y, int cur_x, int cur_y, int w, i
 void main_menu(Iguassu *i, int x, int y)
 {
 	unsigned int w, h;
-	int sel, pid, win, n_hid;
+	int sel, pid, n_hid;
+	Window win;
 	Container *c;
 	XEvent ev;
 
@@ -963,6 +1025,81 @@ clean:
 	if (sel > -1)
 		focus_by_idx(i, sel);
 }
+int draw_app_menu(Iguassu *i, int x, int y, int cur_x, int cur_y, int w, int h, int n_apps)
+{
+	int r = -1;
+	int in_menu = cur_x >= 0 && cur_x < h * n_apps && cur_y >= 0 && cur_y < w;
+
+	drw_setscheme(i->menu_drw, i->menu_color);
+	drw_rect(i->menu_drw, 0, 0, w, h * n_apps, 1, 1);
+
+	for (int j = 0; j < n_apps; j++) {
+		if (in_menu && cur_x >= h * j && cur_x < h * (j + 1)) {
+			drw_setscheme(i->menu_drw, i->menu_color_f);
+			r = j;
+		} else {
+			drw_setscheme(i->menu_drw, i->menu_color);
+		}
+		drw_text(i->menu_drw, 0, h * j, w, h, 0, apps[j].name, 0);
+	}
+
+	drw_map(i->menu_drw, i->menu_win, 0, 0, w, h * n_apps);
+	return r;
+}
+
+void app_menu(Iguassu *i, int x, int y)
+{
+	int sel;
+	int n_apps = sizeof(apps) / sizeof(apps[0]);
+	unsigned int w, h;
+	XEvent ev;
+
+	if (n_apps < 1)
+		return;
+
+	XMapRaised(i->dpy, i->menu_win);
+	drw_font_getexts(i->menu_font, MENU_LENGTH, sizeof(MENU_LENGTH), &w, &h);
+
+	x = x - (w / 2);
+	XMoveResizeWindow(i->dpy, i->menu_win, x, y, w, h * n_apps);
+	drw_resize(i->menu_drw, w, h * n_apps);
+	sel = draw_app_menu(i, x, y, x, y, w, h, n_apps);
+
+	XGrabPointer(i->dpy, i->menu_win, False,
+		PointerMotionMask | ButtonPressMask | ButtonReleaseMask,
+		GrabModeAsync, GrabModeAsync, None, i->cursors.left_ptr, CurrentTime);
+
+	for (int exit = 0; !exit;) {
+		XSync(i->dpy, False);
+		XNextEvent(i->dpy, &ev);
+
+		switch (ev.type) {
+		case ButtonPress:
+		case ButtonRelease:
+			exit = 1;
+			break;
+		case MotionNotify:
+			sel = draw_app_menu(i, x, y, ev.xmotion.y, ev.xmotion.x, w, h, n_apps);
+			break;
+		default:
+			handle_event(i, &ev);
+		}
+	}
+
+	XUnmapWindow(i->dpy, i->menu_win);
+	XUngrabPointer(i->dpy, CurrentTime);
+
+	if (sel >= 0 && sel < n_apps) {
+		int pid = fork();
+		if (pid == 0) {
+			setsid();
+			execl("/bin/sh", "sh", "-c", apps[sel].cmd, NULL);
+			exit(1);
+		}
+		if (strstr(apps[sel].cmd, "maim") == NULL)
+			new_container(i, None, NULL, pid, 0, 1);
+	}
+}
 
 void button_press(Iguassu *i, XEvent *e)
 {
@@ -972,11 +1109,24 @@ void button_press(Iguassu *i, XEvent *e)
 		if (ev.button == Button3)
 			main_menu(i, ev.x_root, ev.y_root);
 		else if (ev.button == Button1)
+			app_menu(i, ev.x_root, ev.y_root);
+		else if (ev.button == Button2)
 			container_menu(i, ev.x_root, ev.y_root);
 	} else {
-		focus_window(i, ev.window);
+		Container *c = find_container(i, ev.window);
+		if (c) {
+			focus_container(i, c);
+			if (ev.window == c->frame && ev.button == Button1) {
+				Window _d; int fx, fy; unsigned int fw, fh, _u;
+				XGetGeometry(i->dpy, c->frame, &_d, &fx, &fy, &fw, &fh, &_u, &_u);
+				if (ev.y >= GAP_WIDTH && ev.y <= GAP_WIDTH + TITLE_HEIGHT && ev.x >= (int)fw - GAP_WIDTH - TITLE_HEIGHT && ev.x <= (int)fw - GAP_WIDTH) {
+					for (Client *cli = c->clients; cli; cli = cli->next) XKillClient(i->dpy, cli->id);
+				} else move_container(i, c);
+			}
+		}
 	}
 }
+
 
 void key_press(Iguassu *i, XEvent *e)
 {
@@ -999,22 +1149,15 @@ void key_press(Iguassu *i, XEvent *e)
 
 void configure_request(Iguassu *i, XEvent *ev)
 {
-	Window _dumb;
-	int x, y;
-	unsigned int w, h, _dumbi;
+	Window _d; int x, y; unsigned int w, h, _u;
 	XConfigureRequestEvent *e = &ev->xconfigurerequest;
 	Container *c = find_container(i, e->window);
-	if (c == NULL || !c->allow_config_req)
-		return;
-
-	XGetGeometry(i->dpy, e->window, &_dumb, &x, &y, &w, &h, &_dumbi, &_dumbi);
-
-	x = e->value_mask & CWX ? e->x : x;
-	y = e->value_mask & CWY ? e->y : y;
-	w = e->value_mask & CWWidth ? e->width : w;
-	h = e->value_mask & CWHeight ? e->height : h;
-
-	XMoveResizeWindow(i->dpy, e->window, x, y, w, h);
+	if (!c || !c->allow_config_req) return;
+	XGetGeometry(i->dpy, c->frame, &_d, &x, &y, &w, &h, &_u, &_u);
+	x = e->value_mask & CWX ? e->x : x; y = e->value_mask & CWY ? e->y : y;
+	w = e->value_mask & CWWidth ? (e->width + (GAP_WIDTH + INNER_BORDER_WIDTH) * 2) : w;
+	h = e->value_mask & CWHeight ? (e->height + TITLE_HEIGHT + GAP_WIDTH * 3 + INNER_BORDER_WIDTH * 2) : h;
+	layout_frame(i, c, x, y, w, h);
 }
 
 void handle_event(Iguassu *i, XEvent *ev)
@@ -1037,6 +1180,12 @@ void handle_event(Iguassu *i, XEvent *ev)
 		break;
 	case ConfigureRequest:
 		configure_request(i, ev);
+		break;
+	case Expose:
+		if (ev->xexpose.count == 0) {
+			Container *c = find_container(i, ev->xexpose.window);
+			if (c) draw_titlebar(i, c, c == get_current(i));
+		}
 		break;
 	}
 }
@@ -1113,8 +1262,11 @@ int main(void)
 	if (iguassu.menu_color == NULL)
 		return 1;
 	iguassu.menu_color_f = drw_scm_create(iguassu.menu_drw, menu_color_f, 2);
-	if (iguassu.menu_color_f == NULL)
-		return 1;
+	if (!iguassu.menu_color_f) return 1;
+	iguassu.title_color = drw_scm_create(iguassu.menu_drw, title_color, 2);
+	if (!iguassu.title_color) return 1;
+	iguassu.title_color_f = drw_scm_create(iguassu.menu_drw, title_color_f, 2);
+	if (!iguassu.title_color_f) return 1;
 
 	drw_setscheme(iguassu.menu_drw, iguassu.menu_color);
 

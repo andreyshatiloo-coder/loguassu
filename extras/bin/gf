@@ -1,0 +1,25 @@
+#!/opt/plan9/bin/rc
+
+user=$USER
+host=`{hostname}
+os='Gentoo Linux/'^`{uname -m}
+sh=$SHELL
+up=`{awk '{printf "%d days", $1/86400}' /proc/uptime}
+ram=`{free -m | awk '/^Mem:/ {print $3 "/" $2 " MiB"}'}
+cpu=`{uname -m}
+res=`{xrandr >[2]/dev/null | awk '/\*/ {print $1; exit}' | sed 's/x/ x /'}
+fs=`{df -T / | awk 'NR==2 {print $2}'}
+disk=`{df -BG / | awk 'NR==2 {print $1 ": " $2}' | sed 's|/dev/||'}
+
+echo
+echo '                  '^$user^'@'^$host
+echo '    (\(\          ----------'
+echo '   j". ..         os: '^$"os
+echo '   (  . .)        shell: '^$sh
+echo '   |   ° |        uptime: '^$"up
+echo '   ¿    ;         ram: '^$"ram
+echo '   c?".UJ         cpu: '^$"cpu
+echo '                  resolution: '^$"res
+echo '                  fs: '^$"fs
+echo '                  '^$"disk
+echo

@@ -1,0 +1,19 @@
+#!/bin/mksh
+export ENV="$HOME/.mkshrc"
+
+xrandr --output DP-0 --mode 1920x1080 --rate 300
+
+setxkbmap -layout "us,ru" -option "grp:alt_shift_toggle"
+xset r rate 250 40
+
+#feh --no-fehbg --bg-fill /home/haruke/Pictures/Walls/buffalo.png
+xsetroot -solid "#405355"
+
+gentoo-pipewire-launcher
+
+xsetroot -cursor_name left_ptr
+
+export PLAN9=/opt/plan9
+export PATH="$PATH:$PLAN9/bin"
+
+exec iguassu > ~/iguassu.log 2>&1

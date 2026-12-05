@@ -1,29 +1,37 @@
-static const char *font[] = { "Liberation Sans:size=12" };
+#define GAP_WIDTH          3
+#define INNER_BORDER_WIDTH 2
+#define TITLE_HEIGHT       20
+#define FRAME_BG_COLOR     0xeaffff
+static const char *title_color[2]   = { "#000000", "#99cccc" };
+static const char *title_color_f[2] = { "#ffffff", "#558888" };
+static const char *font[] = { "Terminus:size=12" };
 
-/* DRW colors, so hex strings. */
-static const char *menu_color[2] = { "#000000", "#eaffea" };
-static const char *menu_color_f[2] = { "#eaffea", "#448844" };
+/* DRW colors, so hex strings. (Текст, Фон) */
+static const char *menu_color[2]   = { "#000000", "#eaffff" };
+static const char *menu_color_f[2] = { "#ffffff", "#558888" };
 
 /* Hex numbers (RGB). */
-#define BORDER_FOCUS 0x52aaad
-#define BORDER_NORMAL 0x9eeeee
-#define MENU_BORDER_COLOR 0x88cb88
-#define SWIPE_BORDER_COLOR 0x88cb88
-#define SWIPE_BACKGROUND 0xffffff
-/* Just comment out this def if you don't want background setting (so you can
- * set a background with other application). */
-#define BACKGROUND 0x757373
+#define BORDER_FOCUS          0x558888
+#define BORDER_NORMAL         0x99cccc
+#define MENU_BORDER_COLOR     0x558888
+#define SWIPE_BORDER_COLOR    0x558888
+#define SWIPE_BACKGROUND      0xeaffff
+
+// #define BACKGROUND         0x405355
+
 /* Probably doesn't matter, just put the same as the DRW. */
-#define MENU_BACKGROUND_COLOR 0xeaffea
+#define MENU_BACKGROUND_COLOR 0xeaffff
+
 /* Pixels. */
-#define BORDER_WIDTH 3
+#define BORDER_WIDTH          2
+
 
 /* Reshape will use this width and/or height (pixels) if trying to resize to
  * less than it, thus preventing resizing to dumb window sizes. */
 #define MIN_WINDOW_SIZE 20
 
 /* Program to spawn on "new". */
-#define TERMINAL "alacritty"
+#define TERMINAL "st"
 
 /* This sets the actual menu length. 'm' is usually a quite wide character
  * even for variable fonts so you don't need much to get your desired
@@ -45,3 +53,20 @@ static const char *menu_color_f[2] = { "#eaffea", "#448844" };
  * (it's impossible to access the menu when a window is fullscreen)
  * 2- Sometimes windows may accidentally hide the entire root and you need
  * to reshape them to access the menu. */
+
+typedef struct {
+    const char *name;
+    const char *cmd;
+} AppItem;
+
+static const AppItem apps[] = {
+    { "Term", 	    "st" },
+    { "Brow",       "firefox-bin" },
+    { "Tele",       "telegram-desktop" },
+    { "File",       "st -e nnn" },
+    { "Logo",       "feh --auto-zoom --scale-down /home/haruke/Pictures/wow2.webp" },
+    { "Time", "exec xclock -bg '#eaffff' -fg '#405355' -hd '#558888' -hl '#405355' -padding 12 -update 60" },
+
+    { "Shot",       "maim -s | xclip -selection clipboard -t image/png" },
+};
+
