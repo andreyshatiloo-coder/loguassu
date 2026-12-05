@@ -14,6 +14,7 @@ A fork of [iguassu](https://github.com) styled after **Plan 9 / 9front (`lola` /
 ```sh
 make
 doas install -Dm755 iguassu /usr/local/bin/iguassu
+
 ## Warning
 Loguassu was maked with ai and named iguassu in system
 ```
