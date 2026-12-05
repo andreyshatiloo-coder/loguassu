@@ -791,6 +791,15 @@ void unhide_by_idx(Iguassu *i, int n)
 	}
 }
 
+static void draw_menu_separators(Iguassu *i, unsigned int w, unsigned int h, int count)
+{
+#if MENU_SEPARATORS
+XSetForeground(i->dpy, i->menu_drw->gc, MENU_BORDER_COLOR);
+for (int k = 1; k < count; k++)
+XDrawLine(i->dpy, i->menu_drw->drawable, i->menu_drw->gc, 0, h * k, w, h * k);
+#endif
+}
+
 int draw_main_menu(Iguassu *i, int x, int y, int cur_x, int cur_y, int w, int h, int n_hid)
 {
 	int j, in_menu;
@@ -825,6 +834,7 @@ int draw_main_menu(Iguassu *i, int x, int y, int cur_x, int cur_y, int w, int h,
 		}
 	}
 
+	draw_menu_separators(i, w, h, 5 + n_hid);
 	drw_map(i->menu_drw, i->menu_win, 0, 0, w, h * (5 + n_hid));
 
 	return r;
@@ -853,9 +863,28 @@ int draw_container_menu(Iguassu *i, int x, int y, int cur_x, int cur_y, int w, i
 		j++;
 	}
 
+	draw_menu_separators(i, w, h, nc);
 	drw_map(i->menu_drw, i->menu_win, 0, 0, w, h * nc);
 
 	return r;
+}
+
+static void calc_menu_pos(Iguassu *i, int *x, int *y, unsigned int w, unsigned int mh)
+{
+#if MENU_ANCHOR == 1
+*x -= (int)w / 2;
+#elif MENU_ANCHOR == 2
+*x -= (int)w / 2;
+*y -= (int)mh / 2;
+#elif MENU_ANCHOR == 3
+*x -= (int)w;
+#elif MENU_ANCHOR == 4
+*y -= (int)mh;
+#endif
+if (*x + (int)w + BORDER_WIDTH * 2 > i->sw) *x = i->sw - (int)w - BORDER_WIDTH * 2;
+if (*y + (int)mh + BORDER_WIDTH * 2 > i->sh) *y = i->sh - (int)mh - BORDER_WIDTH * 2;
+if (*x < 0) *x = 0;
+if (*y < 0) *y = 0;
 }
 
 void main_menu(Iguassu *i, int x, int y)
@@ -871,7 +900,7 @@ void main_menu(Iguassu *i, int x, int y)
 
 	drw_font_getexts(i->menu_font, MENU_LENGTH, sizeof(MENU_LENGTH), &w, &h);
 
-	x = x - (w / 2);
+	calc_menu_pos(i, &x, &y, w, h * (5 + n_hid));
 	XMoveResizeWindow(i->dpy, i->menu_win, x, y, w, h * (5 + n_hid));
 	drw_resize(i->menu_drw, w, h * (5 + n_hid));
 	sel = draw_main_menu(i, x, y, x, y, w, h, n_hid);
@@ -975,7 +1004,7 @@ void container_menu(Iguassu *i, int x, int y)
 	/* This keeps our menu consistent. */
 	drw_font_getexts(i->menu_font, MENU_LENGTH, sizeof(MENU_LENGTH), &w, &h);
 
-	x = x - (w / 2);
+	calc_menu_pos(i, &x, &y, w, h * nc);
 	XMoveResizeWindow(i->dpy, i->menu_win, x, y, w, h * nc);
 	drw_resize(i->menu_drw, w, h * nc);
 	sel = draw_container_menu(i, x, y, x, y, w, h, nc);
@@ -1043,6 +1072,7 @@ int draw_app_menu(Iguassu *i, int x, int y, int cur_x, int cur_y, int w, int h, 
 		drw_text(i->menu_drw, 0, h * j, w, h, 0, apps[j].name, 0);
 	}
 
+	draw_menu_separators(i, w, h, n_apps);
 	drw_map(i->menu_drw, i->menu_win, 0, 0, w, h * n_apps);
 	return r;
 }
@@ -1060,7 +1090,7 @@ void app_menu(Iguassu *i, int x, int y)
 	XMapRaised(i->dpy, i->menu_win);
 	drw_font_getexts(i->menu_font, MENU_LENGTH, sizeof(MENU_LENGTH), &w, &h);
 
-	x = x - (w / 2);
+	calc_menu_pos(i, &x, &y, w, h * n_apps);
 	XMoveResizeWindow(i->dpy, i->menu_win, x, y, w, h * n_apps);
 	drw_resize(i->menu_drw, w, h * n_apps);
 	sel = draw_app_menu(i, x, y, x, y, w, h, n_apps);

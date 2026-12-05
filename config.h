@@ -4,7 +4,7 @@
 #define FRAME_BG_COLOR     0xeaffff
 static const char *title_color[2]   = { "#000000", "#99cccc" };
 static const char *title_color_f[2] = { "#ffffff", "#558888" };
-static const char *font[] = { "Terminus:size=12" };
+static const char *font[] = { "PP Right Serif Mono:pixelsize=16" };
 
 /* DRW colors, so hex strings. (Текст, Фон) */
 static const char *menu_color[2]   = { "#000000", "#eaffff" };
@@ -36,6 +36,16 @@ static const char *menu_color_f[2] = { "#ffffff", "#558888" };
 /* This sets the actual menu length. 'm' is usually a quite wide character
  * even for variable fonts so you don't need much to get your desired
  * length. */
+/* Menu anchor position relative to cursor:
+ * 0 = Top-Left (Openbox style)
+ * 1 = Top-Center (Plan 9 / rio style)
+ * 2 = Center
+ * 3 = Top-Right
+ * 4 = Bottom-Left
+ */
+#define MENU_ANCHOR 0
+#define MENU_SEPARATORS 1
+
 #define MENU_LENGTH "mmmmmmm"
 
 /* There are two keybinds and both need the modmask. */
@@ -62,7 +72,7 @@ typedef struct {
 static const AppItem apps[] = {
     { "Term", 	    "st" },
     { "Brow",       "firefox-bin" },
-    { "Tele",       "telegram-desktop" },
+    { "Tele",       "telegram-desktop-bin" },
     { "File",       "st -e nnn" },
     { "Logo",       "feh --auto-zoom --scale-down /home/haruke/Pictures/wow2.webp" },
     { "Time", "exec xclock -bg '#eaffff' -fg '#405355' -hd '#558888' -hl '#405355' -padding 12 -update 60" },
