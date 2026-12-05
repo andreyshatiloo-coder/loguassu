@@ -2,6 +2,9 @@
 
 A fork of [iguassu](https://github.com) styled after **Plan 9 / 9front (`lola` / `rio`)** with double borders, integrated titlebars, close buttons, and proper X11 reparenting.
 
+![loguassu](image.png)
+
+
 ## Features
 - **9front / `lola` aesthetics:** double-bordered frames (`#558888` / `#eaffff`) with flush titlebars and clickable `x` close buttons.
 - **Full X11 reparenting:** wraps clients cleanly into custom frames, supporting modern apps (Firefox, Telegram) alongside Plan 9 utilities (`plan9port`).
@@ -14,6 +17,7 @@ A fork of [iguassu](https://github.com) styled after **Plan 9 / 9front (`lola` /
 ```sh
 make
 doas install -Dm755 iguassu /usr/local/bin/iguassu
+```
 
 ## Warning
 Loguassu was maked with ai and named iguassu in system
