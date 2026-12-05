@@ -1,6 +1,6 @@
 # loguassu
 
-A fork of [iguassu](https://github.com) styled after **Plan 9 / 9front (`lola` / `rio`)** with double borders, integrated titlebars, close buttons, and proper X11 reparenting.
+A fork of [iguassu](https://github.com) styled after **Plan 9 / 9front (`lola` / `rio`)** with double borders, integrated titlebars, close buttons, proper X11 reparenting and other functions.
 
 ![loguassu](image.png)
 
