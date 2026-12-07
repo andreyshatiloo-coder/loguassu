@@ -2,7 +2,7 @@
 
 Minimalist X11 window manager inspired by Plan 9 (`rio` / `lola`), forked from iguassu.
 
-![screenshot](image.png)
+![screenshot](preview.png)
 
 ## Controls
 - **Left Click (root)**: App menu
