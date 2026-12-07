@@ -5,7 +5,7 @@
  *
  * font: see http://freedesktop.org/software/fontconfig/fontconfig-user.html
  */
-static char *font = "Terminus:pixelsize=16:antialias=false";
+static char *font = "Xony Fixed 12x24:pixelsize=20:antialias=false";
 static int borderpx = 30;
 
 /*
@@ -95,32 +95,32 @@ unsigned int tabspaces = 8;
 
 static const char *colorname[] = {
 	/* 8 normal colors */
-	"#405355", /* 0: black */
-	"#405355", /* 1: red */
-	"#405355", /* 2: green */
-	"#405355", /* 3: yellow */
-	"#405355", /* 4: blue */
-	"#405355", /* 5: magenta */
-	"#405355", /* 6: cyan */
-	"#558888", /* 7: white */
+	"#8b0000", /* 0: black */
+	"#8b0000", /* 1: red */
+	"#8b0000", /* 2: green */
+	"#8b0000", /* 3: yellow */
+	"#8b0000", /* 4: blue */
+	"#8b0000", /* 5: magenta */
+	"#8b0000", /* 6: cyan */
+	"#b87a7a", /* 7: white */
 
 	/* 8 bright colors */
-	"#558888", /* 8: bright black */
-	"#405355", /* 9: bright red */
-	"#405355", /* 10: bright green */
-	"#405355", /* 11: bright yellow */
-	"#405355", /* 12: bright blue */
-	"#405355", /* 13: bright magenta */
-	"#405355", /* 14: bright cyan */
-	"#558888", /* 15: bright white */
+	"#b87a7a", /* 8: bright black */
+	"#8b0000", /* 9: bright red */
+	"#8b0000", /* 10: bright green */
+	"#8b0000", /* 11: bright yellow */
+	"#8b0000", /* 12: bright blue */
+	"#8b0000", /* 13: bright magenta */
+	"#8b0000", /* 14: bright cyan */
+	"#b87a7a", /* 15: bright white */
 
 	[255] = 0,
 
 	/* more colors can be added after 255 to use with DefaultXX */
-	"#eaffff", /* 256: background */
-	"#405355", /* 257: foreground (цвет обоев) */
-	"#558888", /* 258: cursor */
-	"#eaffff", /* 259: reverse cursor */
+	"#fff5ea", /* 256: background */
+	"#8b0000", /* 257: foreground (цвет обоев) */
+	"#b87a7a", /* 258: cursor */
+	"#fff5ea", /* 259: reverse cursor */
 };
 
 unsigned int defaultfg = 257;

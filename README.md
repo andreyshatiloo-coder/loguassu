@@ -1,23 +1,18 @@
 # loguassu
 
-A fork of [iguassu](https://github.com) styled after **Plan 9 / 9front (`lola` / `rio`)** with double borders, integrated titlebars, close buttons, and proper X11 reparenting.
+Minimalist X11 window manager inspired by Plan 9 (`rio` / `lola`), forked from iguassu.
 
-![loguassu](image.png)
+![screenshot](image.png)
 
+## Controls
+- **Left Click (root)**: App menu
+- **Middle Click (root)**: Window list
+- **Right Click (root)**: Actions (`New`, `Shape`, `Move`, `Delete`, `Hide`, `Exit`)
+- `Mod4 + f` / `r` / `a`: Fullscreen / Reshape / Redraw
 
-## Features
-- **9front / `lola` aesthetics:** double-bordered frames (`#558888` / `#eaffff`) with flush titlebars and clickable `x` close buttons.
-- **Full X11 reparenting:** wraps clients cleanly into custom frames, supporting modern apps (Firefox, Telegram) alongside Plan 9 utilities (`plan9port`).
-- **Included rice extras (`extras/`):**
-  - `extras/st/config.h` — monochrome `#405355` on `#eaffff` palette for `st` with `Terminus` pixel font.
-  - `extras/bin/gf` — Glenda fetch script written in Plan 9 `rc`.
-  - `extras/xinitrc` — minimal X11 startup setup (`xsetroot -solid "#405355"`, `xclock`, `loguassu`).
-
-## Build & Install
+## Build
 ```sh
 make
-doas install -Dm755 iguassu /usr/local/bin/iguassu
+doas make install
 ```
-
-## Warning
-Loguassu was made with AI and named 'iguassu' in system
+Copy `config.def.h` to `config.h` to customize colors, borders (`OUTER_BORDER`), close button (`CLOSE_BUTTON`), fonts, and apps.

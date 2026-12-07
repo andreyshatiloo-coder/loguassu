@@ -1,3 +1,10 @@
-*.o
+loguassu
 iguassu
-*.log
+p9bar
+bclock
+config.h
+config.personal.h
+*_dbg
+*.o
+*.bak
+*.pre_lola

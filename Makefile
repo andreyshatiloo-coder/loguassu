@@ -1,13 +1,24 @@
 CC = gcc
-CFLAGS = -Wall -g
-INCS = -I/usr/X11R6/include -I/usr/include/freetype2
-LIBS = -L/usr/X11R6/lib
-CLIBS = -lfontconfig -lXft -lX11 -lX11-xcb -lxcb -lxcb-res
+CFLAGS = -Wall -Wextra -O2
+INCS = -I/usr/include/freetype2
+LIBS = -lfontconfig -lXft -lX11 -lX11-xcb -lxcb -lxcb-res
+PREFIX = /usr/local
 
-all: iguassu
+all: loguassu
 
-iguassu: iguassu.c config.h drw.h
-	$(CC) $(CFLAGS) $(INCS) $(LIBS) -o $@ iguassu.c $(CLIBS)
+config.h:
+	cp config.def.h config.h
+
+loguassu: loguassu.c config.h drw.h
+	$(CC) $(CFLAGS) $(INCS) -o $@ loguassu.c $(LIBS)
+
+install: loguassu
+	install -Dm755 loguassu $(DESTDIR)$(PREFIX)/bin/loguassu
+
+uninstall:
+	rm -f $(DESTDIR)$(PREFIX)/bin/loguassu
 
 clean:
-	rm iguassu
+	rm -f loguassu
+
+.PHONY: all install uninstall clean
